@@ -42,6 +42,10 @@ export async function listAisles(): Promise<Aisle[]> {
 // characters) around an item number, which stops it matching the same product elsewhere.
 export const cleanItemNumber = (value: string) => value.replace(/[\u0000-\u001F\u007F-\u009F​-‍﻿]/g, "").trim();
 
+// Records a new count for a batch that was counted before. Counting it at 0 takes it off the expiry lists.
+export const recountBatch = ({ item_number, description, aisle, department, location, best_before }: StoreEntry, onHand: number) =>
+  createEntry({ kind: "inventory_cycle", item_number, description, aisle, department, location, best_before, quantity_required: null, on_hand: onHand });
+
 export async function createEntry(input: Omit<StoreEntry, "id" | "created_at" | "status">) {
   const entry: StoreEntry = { ...input, item_number: cleanItemNumber(input.item_number), id: crypto.randomUUID(), created_at: new Date().toISOString(), status: "open" };
   if (supabase) { const { error } = await supabase.from("store_entries").insert(entry); if (error) throw error; return; }

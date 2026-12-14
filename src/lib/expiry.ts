@@ -7,6 +7,7 @@ export type Lot = {
   // one count has the full barcode (076580004912) and another the Excel-trimmed one (76580004912).
   key: string; product: string; item_number: string; description: string; aisle: string; department: string;
   location: LotLocation; best_before: string; on_hand: number; counted_at: string; days: number;
+  entry: StoreEntry; // the count these figures come from
 };
 export type RotationIssue = { item_number: string; description: string; shelf: Lot; bin: Lot; gap: number };
 export type WeekBucket = { start: Date; label: string } & Record<LotLocation, number> & { total: number };
@@ -45,6 +46,7 @@ export function currentLots(entries: StoreEntry[], asOf: string): Lot[] {
       department: entry.department || NO_DEPARTMENT, location: entry.location ?? "unspecified",
       best_before: entry.best_before!, on_hand: entry.on_hand!, counted_at: entry.created_at,
       days: daysBetween(asOfDate, parseDate(entry.best_before!)),
+      entry,
     }));
 }
 

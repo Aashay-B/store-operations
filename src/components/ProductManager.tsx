@@ -69,7 +69,7 @@ export default function ProductManager() {
       {notice && <div className="notice" role="status">{notice}</div>}
       <div className="panel">
         <div className="toolbar">
-          <input type="search" aria-label="Search products" value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Search item number or description" />
+          <input type="search" aria-label="Search products" value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Search name or number" />
           {!error && <span className="count">{loading ? "Loading…" : `${total.toLocaleString()} product${total === 1 ? "" : "s"}`}</span>}
         </div>
         {!isConfigured() ? <p className="empty">Products aren’t available in demo mode.</p> : error ? <p className="empty">{error}</p> : <>
@@ -140,7 +140,7 @@ function ProductEditor({ product, departments, onClose, onSaved }: { product: Pr
           <label className="wide"><span>Item number</span>
             <div className="input-with-action">
               {/* Handheld scanners press Enter after the barcode; don't let that submit the form. */}
-              <input required value={draft.item_number} onChange={(e) => set("item_number", e.target.value)} onKeyDown={(e) => { if (e.key === "Enter") e.preventDefault(); }} placeholder="Scan or type the barcode" inputMode="numeric" />
+              <input required value={draft.item_number} onChange={(e) => set("item_number", e.target.value)} onKeyDown={(e) => { if (e.key === "Enter") e.preventDefault(); }} placeholder="Scan or type" inputMode="numeric" />
               <button type="button" className="scan-btn" onClick={() => setScanning(true)} aria-label="Scan barcode with camera" ><Camera size={18} /> Scan</button>
             </div>
           </label>

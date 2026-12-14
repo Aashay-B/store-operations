@@ -88,7 +88,7 @@ export default function SubmissionForm({ initialKind }: { initialKind: EntryKind
         <div className="fields">
           <label className="wide"><span>Item number</span>
             <div className="input-with-action">
-              <input required value={form.item_number} inputMode="numeric" autoComplete="off" placeholder="Scan or type the barcode"
+              <input required value={form.item_number} inputMode="numeric" autoComplete="off" placeholder="Scan or type"
                 onChange={(e) => { set("item_number", e.target.value); lookupId.current++; lookedUp.current = ""; setLookup(null); }}
                 onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); lookUp(e.currentTarget.value); } }}
                 onBlur={(e) => lookUp(e.target.value)} />
@@ -96,7 +96,7 @@ export default function SubmissionForm({ initialKind }: { initialKind: EntryKind
             </div>
             {lookup && <small className={`field-hint ${lookup.tone}`} aria-live="polite">{lookup.text}</small>}
           </label>
-          <label className="wide"><span>Description</span><input required autoComplete="off" value={form.description} onChange={(e) => set("description", e.target.value)} placeholder="Fills in when the item number is found" /></label>
+          <label className="wide"><span>Description</span><input required autoComplete="off" value={form.description} onChange={(e) => set("description", e.target.value)} placeholder="Fills in from the barcode" /></label>
           <label><span>Aisle</span>
             <select required value={form.aisle} onChange={(e) => set("aisle", e.target.value)}>
               <option value="" disabled>{aisleError ? "Couldn’t load aisles" : aisles.length ? "Select an aisle" : "Loading…"}</option>
