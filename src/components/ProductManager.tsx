@@ -3,6 +3,7 @@
 import { FormEvent, useCallback, useEffect, useMemo, useState } from "react";
 import { Camera, Check, ChevronLeft, ChevronRight, Pencil, Plus, Trash2, X } from "lucide-react";
 import Shell from "./Shell";
+import { useProfile } from "./AuthGate";
 import BarcodeScanner from "./BarcodeScanner";
 import { isConfigured, listDepartments } from "@/lib/entries";
 import { createProduct, deleteProduct, PAGE_SIZE, searchProducts, updateProduct } from "@/lib/products";
@@ -23,6 +24,7 @@ function errorText(e: unknown) {
 }
 
 export default function ProductManager() {
+  const isAdmin = useProfile()?.role === "admin";
   const [query, setQuery] = useState("");
   const [search, setSearch] = useState("");
   const [page, setPage] = useState(0);
@@ -54,7 +56,7 @@ export default function ProductManager() {
   async function remove(product: Product) {
     if (!window.confirm(`Delete "${product.description}" (#${product.item_number})? This can’t be undone.`)) return;
     try { await deleteProduct(product.id); setNotice("Product deleted."); setReloadKey((k) => k + 1); }
-    catch (e) { console.error("Deleting product failed:", e); window.alert(errorText(e)); }
+    catch (e) { console.error("Deleting product failed:", e); window.alert((e as { code?: string } | null)?.code === "42501" ? "The product wasn't deleted. Only admins can delete products." : errorText(e)); }
   }
   const onSaved = useCallback((message: string) => { setEditing(null); setNotice(message); setReloadKey((k) => k + 1); }, []);
 
@@ -82,7 +84,7 @@ export default function ProductManager() {
                 <div className="product-price">${Number(product.reg_price).toFixed(2)}</div>
                 <div className="row-actions">
                   <button className="icon-btn" onClick={() => setEditing(product)} aria-label={`Edit ${product.description}`} title="Edit"><Pencil size={16} /></button>
-                  <button className="icon-btn danger" onClick={() => remove(product)} aria-label={`Delete ${product.description}`} title="Delete"><Trash2 size={16} /></button>
+                  {isAdmin && <button className="icon-btn danger" onClick={() => remove(product)} aria-label={`Delete ${product.description}`} title="Delete"><Trash2 size={16} /></button>}
                 </div>
               </article>
             ))}

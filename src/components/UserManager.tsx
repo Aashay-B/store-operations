@@ -34,7 +34,7 @@ export default function UserManager() {
   }, [isAdmin, reloadKey]);
 
   async function changeRole(user: Profile, role: UserRole) {
-    const question = role === "admin" ? `Make ${user.username} an admin? They’ll be able to open the expiry dashboard, add users and change roles.` : `Change ${user.username} to staff? They’ll no longer be able to open the expiry dashboard or manage users.`;
+    const question = role === "admin" ? `Make ${user.username} an admin? They’ll be able to open the expiry dashboard, delete products, add users and change roles.` : `Change ${user.username} to staff? They’ll no longer be able to open the expiry dashboard, delete products or manage users.`;
     if (!window.confirm(question)) return;
     setSavingId(user.id);
     try { await setUserRole(user.id, role); setNotice(`${user.username} is now ${role === "admin" ? "an admin" : "staff"}.`); setReloadKey((k) => k + 1); }
@@ -104,7 +104,7 @@ function AddUser({ onClose, onSaved }: { onClose: () => void; onSaved: (message:
               <option value="staff">Staff</option>
               <option value="admin">Admin</option>
             </select>
-            <small className="field-hint">{role === "admin" ? "Can also open the expiry dashboard, add users and change roles." : "Can use everything except the expiry dashboard and user management."}</small>
+            <small className="field-hint">{role === "admin" ? "Can also open the expiry dashboard, delete products, add users and change roles." : "Can use everything except the expiry dashboard, deleting products and user management."}</small>
           </label>
           {/* Shown as plain text because the admin has to pass it on to the new user. */}
           <label><span>Password <em>*</em></span><input required minLength={MIN_PASSWORD_LENGTH} autoComplete="off" autoCapitalize="none" autoCorrect="off" spellCheck={false} value={password} onChange={(e) => setPassword(e.target.value)} /><small className="field-hint">At least {MIN_PASSWORD_LENGTH} characters.</small></label>
