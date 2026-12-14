@@ -1,7 +1,7 @@
 "use client";
 
 import { FormEvent, useCallback, useEffect, useMemo, useState } from "react";
-import { Camera, Check, ChevronLeft, ChevronRight, Pencil, Plus, Trash2, X } from "lucide-react";
+import { Camera, ChevronLeft, ChevronRight, Pencil, Plus, Trash2, X } from "lucide-react";
 import Shell from "./Shell";
 import { useProfile } from "./AuthGate";
 import BarcodeScanner from "./BarcodeScanner";
@@ -44,7 +44,7 @@ export default function ProductManager() {
     setLoading(true);
     searchProducts(search, page)
       .then((result) => { if (cancelled) return; if (!result.rows.length && page > 0) { setPage(page - 1); return; } setRows(result.rows); setTotal(result.total); setError(""); })
-      .catch((e) => { if (cancelled) return; console.error("Loading products failed:", e); setError("Products could not be loaded. Check the Supabase connection."); })
+      .catch((e) => { if (cancelled) return; console.error("Loading products failed:", e); setError("Products could not be loaded. Check your connection and refresh the page."); })
       .finally(() => { if (!cancelled) setLoading(false); });
     return () => { cancelled = true; };
   }, [search, page, reloadKey]);
@@ -62,45 +62,46 @@ export default function ProductManager() {
 
   return (
     <Shell>
-      <section className="page-head">
-        <div><p className="eyebrow">PRODUCT LIST</p><h1>Products</h1></div>
-        <button className="hero-action" onClick={() => setEditing("new")}><Plus size={18} /> Add product</button>
-      </section>
-      {!isConfigured() && <div className="notice">Demo mode is on. Managing products needs your Supabase keys in <code>.env.local</code>.</div>}
+      <div className="page-head">
+        <h1>Products</h1>
+        <button className="submit" onClick={() => setEditing("new")}><Plus size={18} /> Add product</button>
+      </div>
       {notice && <div className="notice" role="status">{notice}</div>}
-      <section className="content">
-        <div className="panel">
-          <div className="panel-head">
-            <p className="panel-count">{loading ? "Loading…" : `${total.toLocaleString()} product${total === 1 ? "" : "s"}`}</p>
-            <input aria-label="Search products" value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Search item number or description" />
-          </div>
-          {error ? <p className="empty">{error}</p> : <div>
-            {rows.map((product) => (
-              <article className="product-row" key={product.id}>
-                <div className="product-main">
-                  <b>{product.description}</b>
-                  <p>#{product.item_number} · {product.department_id ? departmentName.get(product.department_id) ?? "Unknown department" : "No department"} · UIP {product.uip}</p>
-                </div>
-                <div className="product-price">${Number(product.reg_price).toFixed(2)}</div>
-                <div className="row-actions">
-                  <button className="icon-btn" onClick={() => setEditing(product)} aria-label={`Edit ${product.description}`} title="Edit"><Pencil size={16} /></button>
-                  {isAdmin && <button className="icon-btn danger" onClick={() => remove(product)} aria-label={`Delete ${product.description}`} title="Delete"><Trash2 size={16} /></button>}
-                </div>
-              </article>
-            ))}
-            {!loading && rows.length === 0 && <p className="empty">No products match your search.</p>}
-            {total > PAGE_SIZE && (
-              <div className="pager">
-                <span>Showing {first.toLocaleString()}–{last.toLocaleString()} of {total.toLocaleString()}</span>
-                <div>
-                  <button className="icon-btn" onClick={() => setPage(page - 1)} disabled={page === 0 || loading} aria-label="Previous page"><ChevronLeft size={16} /></button>
-                  <button className="icon-btn" onClick={() => setPage(page + 1)} disabled={last >= total || loading} aria-label="Next page"><ChevronRight size={16} /></button>
-                </div>
-              </div>
-            )}
-          </div>}
+      <div className="panel">
+        <div className="toolbar">
+          <input type="search" aria-label="Search products" value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Search item number or description" />
+          {!error && <span className="count">{loading ? "Loading…" : `${total.toLocaleString()} product${total === 1 ? "" : "s"}`}</span>}
         </div>
-      </section>
+        {!isConfigured() ? <p className="empty">Products aren’t available in demo mode.</p> : error ? <p className="empty">{error}</p> : <>
+          {rows.length > 0 && <div className="table-scroll">
+            <table className="data-table has-actions">
+              <thead><tr><th>Product</th><th>Department</th><th className="num">UIP</th><th className="num">Price</th><th><span className="sr-only">Actions</span></th></tr></thead>
+              <tbody>{rows.map((product) => (
+                <tr key={product.id}>
+                  <td><b>{product.description}</b><small>#{product.item_number}</small></td>
+                  <td data-label="Department">{product.department_id ? departmentName.get(product.department_id) ?? "Unknown" : "None"}</td>
+                  <td data-label="UIP" className="num">{product.uip}</td>
+                  <td data-label="Price" className="num">${Number(product.reg_price).toFixed(2)}</td>
+                  <td className="actions"><div>
+                    <button className="icon-btn" onClick={() => setEditing(product)} aria-label={`Edit ${product.description}`} title="Edit"><Pencil size={17} /></button>
+                    {isAdmin && <button className="icon-btn danger" onClick={() => remove(product)} aria-label={`Delete ${product.description}`} title="Delete"><Trash2 size={17} /></button>}
+                  </div></td>
+                </tr>
+              ))}</tbody>
+            </table>
+          </div>}
+          {!loading && rows.length === 0 && <p className="empty">{search.trim() ? "No products match your search." : "No products yet."}</p>}
+          {total > PAGE_SIZE && (
+            <div className="pager">
+              <span>Showing {first.toLocaleString()}&ndash;{last.toLocaleString()} of {total.toLocaleString()}</span>
+              <div>
+                <button className="icon-btn" onClick={() => setPage(page - 1)} disabled={page === 0 || loading} aria-label="Previous page"><ChevronLeft size={18} /></button>
+                <button className="icon-btn" onClick={() => setPage(page + 1)} disabled={last >= total || loading} aria-label="Next page"><ChevronRight size={18} /></button>
+              </div>
+            </div>
+          )}
+        </>}
+      </div>
       {editing && <ProductEditor product={editing === "new" ? null : editing} departments={departments} onClose={() => setEditing(null)} onSaved={onSaved} />}
     </Shell>
   );
@@ -136,31 +137,30 @@ function ProductEditor({ product, departments, onClose, onSaved }: { product: Pr
           <button type="button" className="scanner-close" onClick={onClose} aria-label="Close"><X size={18} /></button>
         </div>
         <div className="fields">
-          <label><span>Item number <em>*</em></span>
+          <label className="wide"><span>Item number</span>
             <div className="input-with-action">
               {/* Handheld scanners press Enter after the barcode; don't let that submit the form. */}
-              <input required value={draft.item_number} onChange={(e) => set("item_number", e.target.value)} onKeyDown={(e) => { if (e.key === "Enter") e.preventDefault(); }} placeholder="e.g. 753459939314" inputMode="numeric" />
-              <button type="button" className="scan-btn" onClick={() => setScanning(true)} aria-label="Scan barcode with camera" title="Scan barcode"><Camera size={18} /><span>Scan</span></button>
+              <input required value={draft.item_number} onChange={(e) => set("item_number", e.target.value)} onKeyDown={(e) => { if (e.key === "Enter") e.preventDefault(); }} placeholder="Scan or type the barcode" inputMode="numeric" />
+              <button type="button" className="scan-btn" onClick={() => setScanning(true)} aria-label="Scan barcode with camera" ><Camera size={18} /> Scan</button>
             </div>
           </label>
-          <label><span>Description <em>*</em></span><input required value={draft.description} onChange={(e) => set("description", e.target.value)} placeholder="What is the item?" /></label>
-          <label><span>Regular price <em>*</em></span><input required type="number" min="0" step="0.01" value={draft.reg_price} onChange={(e) => set("reg_price", e.target.value)} placeholder="0.00" /></label>
-          <label><span>UIP <em>*</em></span><input required type="number" min="1" step="1" value={draft.uip} onChange={(e) => set("uip", e.target.value)} /></label>
-          <label><span>Department</span>
+          <label className="wide"><span>Description</span><input required value={draft.description} onChange={(e) => set("description", e.target.value)} /></label>
+          <label><span>Regular price</span><input required type="number" min="0" step="0.01" value={draft.reg_price} onChange={(e) => set("reg_price", e.target.value)} placeholder="0.00" /></label>
+          <label><span>UIP</span><input required type="number" min="1" step="1" value={draft.uip} onChange={(e) => set("uip", e.target.value)} /></label>
+          <label className="wide"><span>Department <span className="optional">(optional)</span></span>
             <select value={draft.department_id} onChange={(e) => set("department_id", e.target.value)}>
               <option value="">No department</option>
               {departments.map((d) => <option key={d.id} value={d.id}>{d.name}</option>)}
             </select>
           </label>
-          <span className="field-spacer" />
-          <label><span>Begin date</span><input type="date" value={draft.begin_date} onChange={(e) => set("begin_date", e.target.value)} /></label>
-          <label><span>End date</span><input type="date" min={draft.begin_date || undefined} value={draft.end_date} onChange={(e) => set("end_date", e.target.value)} /></label>
+          <label><span>Begin date <span className="optional">(optional)</span></span><input type="date" value={draft.begin_date} onChange={(e) => set("begin_date", e.target.value)} /></label>
+          <label><span>End date <span className="optional">(optional)</span></span><input type="date" min={draft.begin_date || undefined} value={draft.end_date} onChange={(e) => set("end_date", e.target.value)} /></label>
         </div>
         <div className="form-foot">
-          <p className="form-error" role="alert">{error}</p>
+          {error && <p className="form-error" role="alert">{error}</p>}
           <div className="modal-actions">
             <button type="button" className="secondary" onClick={onClose}>Cancel</button>
-            <button className="submit" disabled={busy}>{busy ? "Saving…" : <><Check size={17} /> Save product</>}</button>
+            <button className="submit" disabled={busy}>{busy ? "Saving…" : "Save product"}</button>
           </div>
         </div>
       </form>

@@ -1,14 +1,14 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
-import Link from "next/link";
-import { AlertTriangle, ArrowLeft, DollarSign, RefreshCw, Star } from "lucide-react";
+import { AlertTriangle } from "lucide-react";
 import Shell from "./Shell";
 import { useCanSeeExpiry, useProfile } from "./AuthGate";
-import { isConfigured, listAllEntries } from "@/lib/entries";
+import { listAllEntries } from "@/lib/entries";
+import { formatDate } from "@/lib/format";
 import { findPrices } from "@/lib/products";
 import {
-  currentLots, LOCATIONS, locationLabel, NO_DEPARTMENT, parseDate, rotationIssues, sumUnits, toDateInput, weeklyBuckets,
+  currentLots, LOCATIONS, locationLabel, NO_DEPARTMENT, rotationIssues, sumUnits, toDateInput, weeklyBuckets,
   type Lot, type LotLocation, type RotationIssue, type WeekBucket,
 } from "@/lib/expiry";
 import type { StoreEntry } from "@/lib/types";
@@ -21,7 +21,7 @@ type Measure = "units" | "value";
 type Prices = Map<string, number>;
 type DepartmentRow = { name: string; amount: number; units: number; lots: number };
 
-const fmtDate = (date: string) => parseDate(date).toLocaleDateString();
+const fmtDate = formatDate;
 const fmtMoney = (value: number) => `$${value.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 const plural = (n: number, one: string, many = `${one}s`) => `${n.toLocaleString()} ${n === 1 ? one : many}`;
 const batches = (n: number) => plural(n, "batch", "batches");
@@ -57,13 +57,8 @@ export default function ExpiryDashboard() {
   if (useCanSeeExpiry()) return <ExpiryReport />;
   return (
     <Shell>
-      <section className="page-head">
-        <div>
-          <Link className="back" href="/store-ops"><ArrowLeft size={17} /> Back to dashboard</Link>
-          <h1>Expiry dashboard</h1>
-        </div>
-      </section>
-      <section className="content"><div className="panel"><p className="empty">{profile === undefined ? "Loading…" : "Only admins can open the expiry dashboard."}</p></div></section>
+      <div className="page-head"><h1>Expiry</h1></div>
+      <div className="panel"><p className="empty">{profile === undefined ? "Loading…" : "Only admins can open the expiry dashboard."}</p></div>
     </Shell>
   );
 }
@@ -81,7 +76,7 @@ function ExpiryReport() {
 
   useEffect(() => {
     listAllEntries("inventory_cycle").then(setEntries)
-      .catch((e) => { console.error("Loading inventory counts failed:", e); setError("Inventory counts could not be loaded. Check the Supabase connection."); })
+      .catch((e) => { console.error("Loading inventory counts failed:", e); setError("Inventory counts could not be loaded. Check your connection and refresh the page."); })
       .finally(() => setLoading(false));
   }, []);
 
@@ -129,15 +124,8 @@ function ExpiryReport() {
 
   return (
     <Shell>
-      <section className="page-head">
-        <div>
-          <Link className="back" href="/store-ops"><ArrowLeft size={17} /> Back to dashboard</Link>
-          <p className="eyebrow">BEST-BEFORE CONTROL</p>
-          <h1>Expiry dashboard</h1>
-        </div>
-      </section>
-      {!isConfigured() && <div className="notice">Demo mode is on. These numbers come from sample counts, not your store, and no prices are loaded.</div>}
-      <section className="content expiry-dash">
+      <div className="page-head"><h1>Expiry</h1></div>
+      <div className="expiry-dash">
         <div className="dash-filters" role="group" aria-label="Dashboard filters">
           <label><span>As of</span><input type="date" value={asOf} onChange={(e) => e.target.value && setAsOf(e.target.value)} /></label>
           <label><span>Expiring within</span>
@@ -165,16 +153,16 @@ function ExpiryReport() {
         </div>
 
         {error ? <div className="panel"><p className="empty">{error}</p></div> : loading ? <div className="panel"><p className="empty">Loading…</p></div> : !allLots.length ? (
-          <div className="panel"><p className="empty">No stock with a best-before date had been counted as of {fmtDate(asOf)}. Record an inventory cycle to start tracking.</p></div>
+          <div className="panel"><p className="empty">No stock with a best-before date had been counted as of {fmtDate(asOf)}. Count some inventory to start tracking.</p></div>
         ) : <>
           <div className="kpi-grid">
-            <Kpi icon={<DollarSign size={18} />} label={`Value expiring in the next ${windowDays} days`} value={valueOrDash(expiring)}
+            <Kpi label={`Value expiring in the next ${windowDays} days`} value={valueOrDash(expiring)}
               sub={`${plural(sumUnits(expiring), "unit")} in ${batches(expiring.length)}${expiringUnpriced ? ` · ${expiringUnpriced} without a price` : ""}`} />
-            <Kpi icon={<AlertTriangle size={18} />} tone="critical" label="Expired stock still on hand" value={valueOrDash(expired)}
+            <Kpi tone={expired.length ? "critical" : undefined} label="Expired stock still on hand" value={valueOrDash(expired)}
               sub={expired.length ? `${plural(sumUnits(expired), "unit")} in ${batches(expired.length)} to pull` : "Nothing to pull"} />
-            <Kpi icon={<Star size={18} />} label="Highest-value batch expiring" value={biggest ? fmtMoney(lotValue(biggest, prices)!) : "—"}
+            <Kpi label="Highest-value batch expiring" value={biggest ? fmtMoney(lotValue(biggest, prices)!) : "—"}
               sub={biggest ? `${biggest.description} · ${daysText(biggest.days).toLowerCase()}` : "No priced batches in this window"} />
-            <Kpi icon={<RefreshCw size={18} />} tone={rotation.length ? "serious" : undefined} label="Rotation issues" value={rotation.length.toLocaleString()}
+            <Kpi tone={rotation.length ? "serious" : undefined} label="Rotation issues" value={rotation.length.toLocaleString()}
               sub={rotation.length ? `${plural(sumUnits(rotation.map((r) => r.bin)), "unit")} of older stock in the bin` : "Bin stock older than the shelf"} />
           </div>
 
@@ -192,15 +180,15 @@ function ExpiryReport() {
           <RotationTable issues={rotation} prices={prices} />
           <p className="dash-note">Based on the latest count of each batch on or before {fmtDate(asOf)}. Batches last counted at 0 are treated as used up. Values use each product’s regular price from the products list.</p>
         </>}
-      </section>
+      </div>
     </Shell>
   );
 }
 
-function Kpi({ icon, label, value, sub, tone }: { icon: React.ReactNode; label: string; value: string; sub: string; tone?: "critical" | "serious" }) {
+function Kpi({ label, value, sub, tone }: { label: string; value: string; sub: string; tone?: "critical" | "serious" }) {
   return (
     <article className={`kpi${tone ? ` ${tone}` : ""}`}>
-      <span className="kpi-label">{icon}{label}</span>
+      <span className="kpi-label">{label}</span>
       <b className="kpi-value">{value}</b>
       <small>{sub}</small>
     </article>
@@ -285,7 +273,7 @@ function DepartmentBars({ rows, fmtAmount }: { rows: DepartmentRow[]; fmtAmount:
 function LotTable({ title, note, lots, prices, hasPrices, empty }: { title: string; note: string; lots: Lot[]; prices: Prices; hasPrices: boolean; empty: string }) {
   return (
     <section className="table-card">
-      <div className="expiry-group-head"><b>{title}</b><span>{batches(lots.length)}{lots.length && hasPrices ? ` · ${fmtMoney(totalValue(lots, prices))}` : ""} · {note}</span></div>
+      <div className="table-head"><h2>{title}</h2><p>{batches(lots.length)}{lots.length && hasPrices ? ` · ${fmtMoney(totalValue(lots, prices))}` : ""} · {note}</p></div>
       {!lots.length ? <p className="empty">{empty}</p> : (
         <div className="table-scroll">
           <table className="data-table">
@@ -299,7 +287,7 @@ function LotTable({ title, note, lots, prices, hasPrices, empty }: { title: stri
                   <td data-label="Units" className="num"><div>{lot.on_hand.toLocaleString()}</div></td>
                   <td data-label="Best before"><div>{fmtDate(lot.best_before)}<small><span className={`days-left ${tone(lot.days)}`}>{lot.days < 0 && <AlertTriangle size={11} />} {daysText(lot.days)}</span></small></div></td>
                   <td data-label="Retail value" className="num"><div>{value === null ? <span title="Not found in the products list">No price</span> : <>{fmtMoney(value)}<small>{fmtMoney(prices.get(lot.item_number)!)} each</small></>}</div></td>
-                  <td data-label="Last counted"><div>{new Date(lot.counted_at).toLocaleDateString()}</div></td>
+                  <td data-label="Last counted"><div>{formatDate(lot.counted_at)}</div></td>
                 </tr>
               );
             })}</tbody>
@@ -314,7 +302,7 @@ function RotationTable({ issues, prices }: { issues: RotationIssue[]; prices: Pr
   const withValue = (lot: Lot) => { const value = lotValue(lot, prices); return `${plural(lot.on_hand, "unit")}${value === null ? "" : ` · ${fmtMoney(value)}`} · ${daysText(lot.days)}`; };
   return (
     <section className="table-card">
-      <div className="expiry-group-head"><b>Rotation issues</b><span>{plural(issues.length, "item")} · older stock is in the bin while newer stock is on the shelf. Move the bin batch forward.</span></div>
+      <div className="table-head"><h2>Rotation issues</h2><p>{plural(issues.length, "item")} · older stock is in the bin while newer stock is on the shelf. Move the bin batch forward.</p></div>
       {!issues.length ? <p className="empty">No rotation issues. Wherever both were counted, the shelf has the oldest stock.</p> : (
         <div className="table-scroll">
           <table className="data-table">

@@ -1,7 +1,7 @@
 "use client";
 
 import { FormEvent, useEffect, useState } from "react";
-import { Check, Plus, X } from "lucide-react";
+import { Plus, X } from "lucide-react";
 import Shell from "./Shell";
 import { useProfile } from "./AuthGate";
 import { LOGIN_NAME_HELP, MIN_PASSWORD_LENGTH, parseLoginName } from "@/lib/auth";
@@ -28,7 +28,7 @@ export default function UserManager() {
     setLoading(true);
     listUsers()
       .then((rows) => { if (!cancelled) { setUsers(rows); setError(""); } })
-      .catch((e) => { console.error("Loading users failed:", e); if (!cancelled) setError("Users could not be loaded. Check the Supabase connection."); })
+      .catch((e) => { console.error("Loading users failed:", e); if (!cancelled) setError("Users could not be loaded. Check your connection and refresh the page."); })
       .finally(() => { if (!cancelled) setLoading(false); });
     return () => { cancelled = true; };
   }, [isAdmin, reloadKey]);
@@ -44,31 +44,31 @@ export default function UserManager() {
 
   return (
     <Shell>
-      <section className="page-head">
-        <div><p className="eyebrow">ACCOUNTS</p><h1>Users</h1></div>
-        {isAdmin && <button className="hero-action" onClick={() => setAdding(true)}><Plus size={18} /> Add user</button>}
-      </section>
+      <div className="page-head">
+        <h1>Users</h1>
+        {isAdmin && <button className="submit" onClick={() => setAdding(true)}><Plus size={18} /> Add user</button>}
+      </div>
       {notice && <div className="notice" role="status">{notice}</div>}
-      <section className="content">
-        <div className="panel">
-          {!isConfigured() ? <p className="empty">Demo mode is on. Managing users needs your Supabase keys in <code>.env.local</code>.</p>
-            : me === undefined ? <p className="empty">Loading…</p>
-            : !isAdmin ? <p className="empty">Only admins can manage users.</p>
-            : error ? <p className="empty">{error}</p>
-            : <>
-              <div className="panel-head"><p className="panel-count">{loading ? "Loading…" : `${users.length} user${users.length === 1 ? "" : "s"}`}</p></div>
-              {users.map((user) => (
-                <article className="product-row" key={user.id}>
-                  <div className="product-main"><b>{user.username}</b>{user.id === me.id && <p>You</p>}</div>
-                  <select className="role-select" aria-label={`Role for ${user.username}`} value={user.role} disabled={user.id === me.id || savingId === user.id} title={user.id === me.id ? "Another admin has to change your role" : undefined} onChange={(e) => changeRole(user, e.target.value as UserRole)}>
+      <div className="panel">
+        {!isConfigured() ? <p className="empty">Users aren’t available in demo mode.</p>
+          : me === undefined || (isAdmin && loading && !users.length) ? <p className="empty">Loading…</p>
+          : !isAdmin ? <p className="empty">Only admins can manage users.</p>
+          : error ? <p className="empty">{error}</p>
+          : <div className="table-scroll">
+            <table className="data-table has-select">
+              <thead><tr><th>Email or username</th><th>Role</th></tr></thead>
+              <tbody>{users.map((user) => (
+                <tr key={user.id}>
+                  <td><b>{user.username}</b>{user.id === me.id && <small>You. Another admin has to change your role.</small>}</td>
+                  <td className="actions"><select aria-label={`Role for ${user.username}`} value={user.role} disabled={user.id === me.id || savingId === user.id} onChange={(e) => changeRole(user, e.target.value as UserRole)}>
                     <option value="staff">Staff</option>
                     <option value="admin">Admin</option>
-                  </select>
-                </article>
-              ))}
-            </>}
-        </div>
-      </section>
+                  </select></td>
+                </tr>
+              ))}</tbody>
+            </table>
+          </div>}
+      </div>
       {adding && <AddUser onClose={() => setAdding(false)} onSaved={(message) => { setAdding(false); setNotice(message); setReloadKey((k) => k + 1); }} />}
     </Shell>
   );
@@ -98,8 +98,8 @@ function AddUser({ onClose, onSaved }: { onClose: () => void; onSaved: (message:
           <button type="button" className="scanner-close" onClick={onClose} aria-label="Close"><X size={18} /></button>
         </div>
         <div className="fields">
-          <label><span>Email or username <em>*</em></span><input required autoFocus maxLength={254} inputMode="email" autoComplete="off" autoCapitalize="none" spellCheck={false} value={username} onChange={(e) => setUsername(e.target.value)} placeholder="e.g. maria@example.com" /></label>
-          <label><span>Role <em>*</em></span>
+          <label className="wide"><span>Email or username</span><input required autoFocus maxLength={254} inputMode="email" autoComplete="off" autoCapitalize="none" spellCheck={false} value={username} onChange={(e) => setUsername(e.target.value)} placeholder="e.g. maria@example.com" /></label>
+          <label><span>Role</span>
             <select value={role} onChange={(e) => setRole(e.target.value as UserRole)}>
               <option value="staff">Staff</option>
               <option value="admin">Admin</option>
@@ -107,13 +107,13 @@ function AddUser({ onClose, onSaved }: { onClose: () => void; onSaved: (message:
             <small className="field-hint">{role === "admin" ? "Can also open the expiry dashboard, delete products, add users and change roles." : "Can use everything except the expiry dashboard, deleting products and user management."}</small>
           </label>
           {/* Shown as plain text because the admin has to pass it on to the new user. */}
-          <label><span>Password <em>*</em></span><input required minLength={MIN_PASSWORD_LENGTH} autoComplete="off" autoCapitalize="none" autoCorrect="off" spellCheck={false} value={password} onChange={(e) => setPassword(e.target.value)} /><small className="field-hint">At least {MIN_PASSWORD_LENGTH} characters.</small></label>
+          <label><span>Password</span><input required minLength={MIN_PASSWORD_LENGTH} autoComplete="off" autoCapitalize="none" autoCorrect="off" spellCheck={false} value={password} onChange={(e) => setPassword(e.target.value)} /><small className="field-hint">At least {MIN_PASSWORD_LENGTH} characters.</small></label>
         </div>
         <div className="form-foot">
-          <p className="form-error" role="alert">{error}</p>
+          {error && <p className="form-error" role="alert">{error}</p>}
           <div className="modal-actions">
             <button type="button" className="secondary" onClick={onClose}>Cancel</button>
-            <button className="submit" disabled={busy}>{busy ? "Adding…" : <><Check size={17} /> Add user</>}</button>
+            <button className="submit" disabled={busy}>{busy ? "Adding…" : "Add user"}</button>
           </div>
         </div>
       </form>

@@ -3,10 +3,12 @@
 import { FormEvent, useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { LogIn } from "lucide-react";
 import { signIn } from "@/lib/auth";
 import { supabase } from "@/lib/supabase";
 import Turnstile from "@/components/Turnstile";
+
+// eslint-disable-next-line @next/next/no-img-element
+const logo = <img src="/logo.png" alt="Cioffi's Meat Market & Deli" />;
 
 export default function LoginPage() {
   const router = useRouter();
@@ -37,29 +39,27 @@ export default function LoginPage() {
 
   return (
     <main className="login-page">
-      <div className="login-top">
-        {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img className="login-logo" src="/logo.png" alt="Cioffi's Meat Market & Deli" />
-        <div><b>Cioffi&apos;s Store Operations</b><small>STORE OPS</small></div>
-      </div>
-      <div className="login-hero">
+      <div className="login-main">
         {supabase ? (
           <form className="login-card" onSubmit={submit}>
-            <h1>Log in to Store Ops</h1>
+            {logo}
+            <h1>Log in to Store Operations</h1>
             <label><span>Email or username</span><input required autoFocus inputMode="email" autoComplete="username" autoCapitalize="none" spellCheck={false} value={username} onChange={(e) => setUsername(e.target.value)} /></label>
             <label><span>Password</span><input required type="password" autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} /></label>
             <Turnstile onToken={setTurnstileToken} resetKey={turnstileResetKey} />
             {error && <p className="login-error" role="alert">{error}</p>}
-            <button className="submit" disabled={busy || !turnstileToken}>{busy ? "Logging in…" : <><LogIn size={17} /> Log in</>}</button>
+            <button className="submit" disabled={busy || !turnstileToken}>{busy ? "Logging in…" : "Log in"}</button>
             <p className="login-help">Need an account? Ask a manager to set one up.</p>
           </form>
         ) : (
           <div className="login-card">
+            {logo}
             <h1>Demo mode</h1>
-            <p className="login-help">Sign-in is turned off until Supabase keys are added. <Link href="/store-ops">Go to the app</Link></p>
+            <p className="login-help">Logging in is turned off. <Link className="text-link" href="/store-ops">Go to the app</Link></p>
           </div>
         )}
       </div>
+      <div className="login-photo" aria-hidden="true" />
     </main>
   );
 }

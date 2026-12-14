@@ -4,7 +4,7 @@ import "./globals.css";
 // The tab and home-screen icons come from app/icon.png and app/apple-icon.png; the installed-app
 // name and icons come from app/manifest.ts.
 export const metadata: Metadata = {
-  title: "Store Operations | Cioffi's",
+  title: { default: "Store Operations | Cioffi's", template: "%s | Cioffi's Store Operations" },
   description: "Store ordering and inventory-cycle records.",
   applicationName: "SSM",
   appleWebApp: { capable: true, title: "SSM", statusBarStyle: "default" },

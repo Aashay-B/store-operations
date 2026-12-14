@@ -2,24 +2,21 @@
 
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
-import { ArrowLeft, ArrowUpRight, Download } from "lucide-react";
+import { Download, Plus } from "lucide-react";
 import Shell from "./Shell";
-import { isConfigured, listAllEntries } from "@/lib/entries";
+import { listAllEntries } from "@/lib/entries";
+import { parseDate } from "@/lib/expiry";
 import { downloadEntries } from "@/lib/exportEntries";
+import { formatDate } from "@/lib/format";
 import type { EntryKind, StoreEntry } from "@/lib/types";
 
-const matches = (entry: StoreEntry, query: string) => `${entry.item_number} ${entry.description} ${entry.aisle}`.toLowerCase().includes(query.toLowerCase());
+const matches = (entry: StoreEntry, query: string) => `${entry.item_number} ${entry.description} ${entry.aisle}`.toLowerCase().includes(query.trim().toLowerCase());
 
-// best_before is a plain YYYY-MM-DD date, so read it as a local date rather than UTC midnight.
-const localDate = (date: string) => { const [y, m, d] = date.split("-").map(Number); return new Date(y, m - 1, d); };
-const daysUntil = (date: string) => { const today = new Date(); today.setHours(0, 0, 0, 0); return Math.round((localDate(date).getTime() - today.getTime()) / 86400000); };
+const daysUntil = (date: string) => { const today = new Date(); today.setHours(0, 0, 0, 0); return Math.round((parseDate(date).getTime() - today.getTime()) / 86400000); };
 const daysLeft = (days: number) => days === 0 ? "Expires today" : days === 1 ? "Expires tomorrow" : `${days} days left`;
+const tone = (days: number) => days <= 7 ? "urgent" : days <= 14 ? "soon" : "";
 const EXPIRY_WINDOW = 30;
-const EXPIRY_GROUPS = [
-  { title: "Expiring this week", note: "best before within 7 days", min: 0, max: 7, tone: "urgent" },
-  { title: "Expiring in 8–14 days", note: "best before in the next two weeks", min: 8, max: 14, tone: "soon" },
-  { title: "Expiring in 15–30 days", note: "best before later this month", min: 15, max: EXPIRY_WINDOW, tone: "" },
-];
+const expiresSoon = (entry: StoreEntry) => { if (!entry.best_before) return false; const days = daysUntil(entry.best_before); return days >= 0 && days <= EXPIRY_WINDOW; };
 
 export default function EntryList({ kind }: { kind: EntryKind }) {
   const orders = kind === "order_request";
@@ -28,17 +25,17 @@ export default function EntryList({ kind }: { kind: EntryKind }) {
   const [query, setQuery] = useState("");
   const [error, setError] = useState("");
   const [exporting, setExporting] = useState(false);
+  const [expiringOnly, setExpiringOnly] = useState(false);
   useEffect(() => {
     listAllEntries(kind).then(setEntries)
-      .catch((e) => { console.error("Loading records failed:", e); setError("Records could not be loaded. Check the Supabase connection."); })
+      .catch((e) => { console.error("Loading records failed:", e); setError("Records couldn’t be loaded. Check your connection and refresh the page."); })
       .finally(() => setLoading(false));
   }, [kind]);
-  const shown = useMemo(() => entries.filter((entry) => matches(entry, query)), [entries, query]);
-  const expiring = useMemo(() => orders ? [] : entries
-    .filter((entry) => entry.best_before)
-    .map((entry) => ({ entry, days: daysUntil(entry.best_before!) }))
-    .filter(({ days }) => days >= 0 && days <= EXPIRY_WINDOW)
-    .sort((a, b) => a.days - b.days), [entries, orders]);
+
+  const expiring = useMemo(() => orders ? [] : entries.filter(expiresSoon).sort((a, b) => a.best_before!.localeCompare(b.best_before!)), [entries, orders]);
+  const shown = useMemo(() => (expiringOnly ? expiring : entries).filter((entry) => matches(entry, query)), [entries, expiring, expiringOnly, query]);
+  // Every entry starts as "open", so the status is only worth showing once some have moved on.
+  const showStatus = entries.some((entry) => entry.status !== "open");
 
   async function exportShown() {
     setExporting(true);
@@ -49,67 +46,45 @@ export default function EntryList({ kind }: { kind: EntryKind }) {
 
   return (
     <Shell>
-      <section className="page-head">
-        <div>
-          <Link className="back" href="/store-ops"><ArrowLeft size={17} /> Back to dashboard</Link>
-          <p className="eyebrow">RECORDS</p>
-          <h1>{orders ? "Order requests" : "Received inventory"}</h1>
+      <div className="page-head">
+        <h1>{orders ? "Order requests" : "Inventory counts"}</h1>
+        <Link className="submit" href={orders ? "/store-ops/new?type=order" : "/store-ops/new?type=count"}><Plus size={18} /> {orders ? "Request stock" : "Count inventory"}</Link>
+      </div>
+      {!orders && (
+        <div className="tabs" role="group" aria-label="Show">
+          <button aria-pressed={!expiringOnly} onClick={() => setExpiringOnly(false)}>All counts</button>
+          <button aria-pressed={expiringOnly} onClick={() => setExpiringOnly(true)}>Expiring within {EXPIRY_WINDOW} days{!loading && !error && ` (${expiring.length})`}</button>
         </div>
-      </section>
-      {!isConfigured() && <div className="notice">Demo mode is on. Add your standalone Supabase keys to <code>.env.local</code> before deploying.</div>}
-      <section className="content">
-        {!orders && !error && !loading && (
-          <div className="expiry">
-            <h2 className="section-title">Expiring in the next {EXPIRY_WINDOW} days</h2>
-            {expiring.length === 0 && <div className="panel"><p className="empty">Nothing expires in the next {EXPIRY_WINDOW} days.</p></div>}
-            {EXPIRY_GROUPS.map((group) => {
-              const items = expiring.filter(({ days }) => days >= group.min && days <= group.max);
-              if (!items.length) return null;
-              return (
-                <section className={`expiry-group ${group.tone}`} key={group.title}>
-                  <div className="expiry-group-head"><b>{group.title}</b><span>{items.length} item{items.length === 1 ? "" : "s"} · {group.note}</span></div>
-                  <div className="expiry-cols" aria-hidden="true"><span>Product</span><span>On hand</span><span>Location</span><span>Best before</span></div>
-                  {items.map(({ entry, days }) => (
-                    <div className="expiry-row" key={entry.id}>
-                      <div>
-                        <b>{entry.description}</b>
-                        <p>#{entry.item_number}</p>
-                        <div className="chips">
-                          <span className="chip">Counted {new Date(entry.created_at).toLocaleDateString()}</span>
-                          <span className={`days-left ${group.tone}`}>{daysLeft(days)}</span>
-                        </div>
-                      </div>
-                      <div data-label="On hand">{entry.on_hand}</div>
-                      <div data-label="Location">{entry.location ? `${entry.location === "shelf" ? "Shelf" : "Bin"} · ` : ""}{entry.aisle}{entry.department && <small>{entry.department}</small>}</div>
-                      <div data-label="Best before">{localDate(entry.best_before!).toLocaleDateString()}</div>
-                    </div>
-                  ))}
-                </section>
-              );
-            })}
+      )}
+      <div className="panel">
+        <div className="toolbar">
+          <input type="search" aria-label="Search records" value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Search item, description or aisle" />
+          <button className="secondary" onClick={exportShown} disabled={exporting || loading || !shown.length}><Download size={16} /> {exporting ? "Exporting…" : "Export to Excel"}</button>
+          {!loading && !error && <span className="count">{shown.length.toLocaleString()} record{shown.length === 1 ? "" : "s"}</span>}
+        </div>
+        {error ? <p className="empty">{error}</p> : loading ? <p className="empty">Loading…</p> : !shown.length ? (
+          <p className="empty">{query.trim() ? "Nothing matches your search." : expiringOnly ? `Nothing expires in the next ${EXPIRY_WINDOW} days.` : orders ? "No order requests yet." : "No inventory counts yet."}</p>
+        ) : (
+          <div className="table-scroll">
+            <table className="data-table">
+              <thead><tr>
+                <th>Product</th><th>{orders ? "Aisle" : "Location"}</th><th className="num">{orders ? "Quantity" : "On hand"}</th>
+                {!orders && <th>Best before</th>}{showStatus && <th>Status</th>}<th>{orders ? "Requested" : "Counted"}</th>
+              </tr></thead>
+              <tbody>{shown.map((entry) => (
+                <tr key={entry.id}>
+                  <td><b>{entry.description}</b><small>#{entry.item_number}{entry.department ? ` · ${entry.department}` : ""}</small></td>
+                  <td data-label={orders ? "Aisle" : "Location"}><div>{entry.aisle}{entry.location && <small>{entry.location === "shelf" ? "Shelf" : "Bin"}</small>}</div></td>
+                  <td data-label={orders ? "Quantity" : "On hand"} className="num">{orders ? entry.quantity_required : entry.on_hand}</td>
+                  {!orders && <td data-label="Best before" className="nowrap"><div>{entry.best_before ? formatDate(entry.best_before) : "Not set"}{expiresSoon(entry) && <small className={`days-left ${tone(daysUntil(entry.best_before!))}`}>{daysLeft(daysUntil(entry.best_before!))}</small>}</div></td>}
+                  {showStatus && <td data-label="Status">{entry.status[0].toUpperCase() + entry.status.slice(1)}</td>}
+                  <td data-label={orders ? "Requested" : "Counted"} className="nowrap">{formatDate(entry.created_at)}</td>
+                </tr>
+              ))}</tbody>
+            </table>
           </div>
         )}
-        <div className="panel">
-          <div className="panel-head">
-            <p className="panel-count">{loading ? "Loading…" : `${shown.length.toLocaleString()} record${shown.length === 1 ? "" : "s"}`}</p>
-            <div className="panel-tools">
-              <input aria-label="Search records" value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Search item, description or aisle" />
-              <button className="secondary" onClick={exportShown} disabled={exporting || loading || !shown.length}><Download size={16} /> {exporting ? "Exporting…" : "Export to Excel"}</button>
-            </div>
-          </div>
-          {error ? <p className="empty">{error}</p> : <div className="records">
-            {shown.map((entry) => (
-              <article className="record" key={entry.id}>
-                <div className="record-symbol">{orders ? "OR" : "IC"}</div>
-                <div className="record-body"><div><b>{entry.description}</b><span className="status">{entry.status}</span></div><p>#{entry.item_number} · {entry.aisle}{entry.department ? ` · ${entry.department}` : ""}{entry.location ? ` · ${entry.location === "shelf" ? "Shelf" : "Bin"}` : ""}{entry.best_before ? ` · Best before ${localDate(entry.best_before).toLocaleDateString()}` : ""}</p></div>
-                <div className="record-value">{orders ? `${entry.quantity_required} requested` : `${entry.on_hand} on hand`}<small>{new Date(entry.created_at).toLocaleDateString()}</small></div>
-                <ArrowUpRight size={18} />
-              </article>
-            ))}
-            {!loading && shown.length === 0 && <p className="empty">{orders ? "No matching order requests yet." : "No matching inventory records yet."}</p>}
-          </div>}
-        </div>
-      </section>
+      </div>
     </Shell>
   );
 }

@@ -1,34 +1,64 @@
 "use client";
+
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { CalendarClock, LayoutDashboard, LogOut, Menu, Package, PackageCheck, Plus, ScanLine, Users, X } from "lucide-react";
+import { Menu, X } from "lucide-react";
 import { signOut } from "@/lib/auth";
 import { isConfigured } from "@/lib/entries";
 import { LOGIN_PATH, useCanSeeExpiry, useProfile } from "./AuthGate";
 
-const expiryPath = "/store-ops/expiry";
-const pages = [
- { href: "/store-ops", label: "Dashboard", icon: LayoutDashboard },
- { href: "/store-ops/new", label: "Create an entry", icon: Plus },
- { href: "/store-ops/orders", label: "Order requests", icon: PackageCheck },
- { href: "/store-ops/inventory", label: "Received inventory", icon: ScanLine },
- { href: expiryPath, label: "Expiry dashboard", icon: CalendarClock },
- { href: "/store-ops/products", label: "Products", icon: Package },
-];
+export default function Shell({ children, narrow = false }: { children: React.ReactNode; narrow?: boolean }) {
+  const router = useRouter();
+  const pathname = usePathname();
+  const profile = useProfile();
+  const canSeeExpiry = useCanSeeExpiry();
+  const [menuOpen, setMenuOpen] = useState(false);
 
-const usersPage = { href: "/store-ops/users", label: "Users", icon: Users };
+  const pages = [
+    { href: "/store-ops", label: "Home" },
+    { href: "/store-ops/orders", label: "Order requests" },
+    { href: "/store-ops/inventory", label: "Inventory counts" },
+    { href: "/store-ops/products", label: "Products" },
+    ...(canSeeExpiry ? [{ href: "/store-ops/expiry", label: "Expiry" }] : []),
+    ...(profile?.role === "admin" ? [{ href: "/store-ops/users", label: "Users" }] : []),
+  ];
+  const links = pages.map(({ href, label }) => {
+    const active = pathname === href;
+    return <Link key={href} href={href} className={active ? "active" : undefined} aria-current={active ? "page" : undefined} onClick={() => setMenuOpen(false)}>{label}</Link>;
+  });
 
-export default function Shell({ children }: { children: React.ReactNode }) {
- const router = useRouter(); const pathname = usePathname(); const [menuOpen,setMenuOpen]=useState(false); const isAdmin=useProfile()?.role==="admin"; const canSeeExpiry=useCanSeeExpiry();
- const menuPages=[...pages.filter(p=>p.href!==expiryPath||canSeeExpiry),...(isAdmin?[usersPage]:[])];
- const logOut=async()=>{ setMenuOpen(false); await signOut(); router.replace(LOGIN_PATH); };
- useEffect(()=>{ if(!menuOpen) return; const onKey=(e:KeyboardEvent)=>{ if(e.key==="Escape") setMenuOpen(false); }; window.addEventListener("keydown",onKey); return ()=>window.removeEventListener("keydown",onKey); },[menuOpen]);
- return <main className="site-shell with-photo"><header><Link className="brand" href="/store-ops"><img className="brand-logo" src="/logo.png" alt="Cioffi's Meat Market & Deli"/><span><b>Store Operations</b><small>CIOFFI&apos;S</small></span></Link><nav><Link href="/store-ops"><LayoutDashboard size={17}/> Records</Link>{canSeeExpiry&&<Link href={expiryPath}><CalendarClock size={17}/> Expiry</Link>}<Link href="/store-ops/products"><Package size={17}/> Products</Link>{isAdmin&&<Link href={usersPage.href}><Users size={17}/> Users</Link>}{isConfigured()&&<button className="nav-signout" onClick={logOut} title="Sign out"><LogOut size={17}/><span>Sign out</span></button>}</nav><button className="menu-btn" onClick={()=>setMenuOpen(true)} aria-label="Open menu" aria-expanded={menuOpen}><Menu size={22}/></button></header>
-  {menuOpen&&<div className="drawer-backdrop" onClick={()=>setMenuOpen(false)}><aside className="drawer" role="dialog" aria-modal="true" aria-label="Menu" onClick={e=>e.stopPropagation()}>
-   <div className="drawer-head"><b>Menu</b><button className="scanner-close" onClick={()=>setMenuOpen(false)} aria-label="Close menu"><X size={20}/></button></div>
-   <div className="drawer-links">{menuPages.map(({href,label,icon:Icon})=><Link key={href} href={href} className={pathname===href?"active":""} aria-current={pathname===href?"page":undefined} onClick={()=>setMenuOpen(false)}><Icon size={18}/> {label}</Link>)}</div>
-   {isConfigured()&&<button className="drawer-signout" onClick={logOut}><LogOut size={18}/> Sign out</button>}
-  </aside></div>}
-  {children}</main>;
+  async function logOut() { setMenuOpen(false); await signOut(); router.replace(LOGIN_PATH); }
+
+  useEffect(() => {
+    if (!menuOpen) return;
+    const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") setMenuOpen(false); };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [menuOpen]);
+
+  return (
+    <>
+      <header className="topbar">
+        <div className="topbar-inner">
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <Link className="brand" href="/store-ops"><img src="/logo.png" alt="Cioffi's Meat Market & Deli" />Store Operations</Link>
+          <nav className="topnav" aria-label="Main">{links}</nav>
+          {isConfigured() && <div className="account">{profile && <span title={profile.username}>{profile.username}</span>}<button onClick={logOut}>Sign out</button></div>}
+          <button className="menu-btn" onClick={() => setMenuOpen(true)} aria-expanded={menuOpen}><Menu size={18} /> Menu</button>
+        </div>
+      </header>
+      {menuOpen && (
+        <div className="drawer-backdrop" onClick={() => setMenuOpen(false)}>
+          <aside className="drawer" role="dialog" aria-modal="true" aria-label="Menu" onClick={(e) => e.stopPropagation()}>
+            <div className="drawer-head"><b>{profile?.username ?? "Menu"}</b><button className="icon-btn" onClick={() => setMenuOpen(false)} aria-label="Close menu"><X size={20} /></button></div>
+            <nav className="drawer-links" aria-label="Main">{links}</nav>
+            {isConfigured() && <button className="secondary" onClick={logOut}>Sign out</button>}
+          </aside>
+        </div>
+      )}
+      {!isConfigured() && <div className="demo-bar">Demo mode: you’re seeing sample data, and nothing is saved to the store’s records.</div>}
+      <main className={`page${narrow ? " narrow" : ""}`}>{children}</main>
+    </>
+  );
 }
