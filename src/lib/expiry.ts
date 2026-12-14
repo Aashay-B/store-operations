@@ -26,20 +26,32 @@ export const toDateInput = (d: Date) => `${d.getFullYear()}-${String(d.getMonth(
 const daysBetween = (from: Date, to: Date) => Math.round((to.getTime() - from.getTime()) / 86400000);
 const productKey = (itemNumber: string) => { const clean = cleanItemNumber(itemNumber); return clean.replace(/^0+/, "") || clean; };
 
+export const daysText = (days: number) => days < 0 ? `Expired ${-days} day${days === -1 ? "" : "s"} ago` : days === 0 ? "Expires today" : days === 1 ? "Expires tomorrow" : `${days} days left`;
+export const daysTone = (days: number) => days < 0 ? "critical" : days <= 7 ? "urgent" : days <= 14 ? "soon" : "";
+
+// A batch is one product in one place with one best-before date.
+export const batchKey = (x: { item_number: string; location?: LotLocation | null; best_before?: string | null }) =>
+  `${productKey(x.item_number)}|${x.location ?? "unspecified"}|${x.best_before}`;
+
+// The most recent count of each batch, including batches counted at zero.
+export function latestCounts(entries: StoreEntry[], before?: Date): Map<string, StoreEntry> {
+  const latest = new Map<string, StoreEntry>();
+  for (const entry of entries) {
+    if (entry.kind !== "inventory_cycle" || !entry.best_before || (before && new Date(entry.created_at) >= before)) continue;
+    const key = batchKey(entry);
+    const previous = latest.get(key);
+    if (!previous || previous.created_at < entry.created_at) latest.set(key, entry);
+  }
+  return latest;
+}
+
 // Each inventory count records what was on hand for one batch (item + shelf/bin + best-before date) at that
 // moment, so a batch's stock as of a date is its most recent count on or before that date. Batches last
 // counted at zero have been used up.
 export function currentLots(entries: StoreEntry[], asOf: string): Lot[] {
   const asOfDate = parseDate(asOf);
   const cutoff = new Date(asOfDate); cutoff.setDate(cutoff.getDate() + 1);
-  const latest = new Map<string, StoreEntry>();
-  for (const entry of entries) {
-    if (entry.kind !== "inventory_cycle" || !entry.best_before || new Date(entry.created_at) >= cutoff) continue;
-    const key = `${productKey(entry.item_number)}|${entry.location ?? "unspecified"}|${entry.best_before}`;
-    const previous = latest.get(key);
-    if (!previous || previous.created_at < entry.created_at) latest.set(key, entry);
-  }
-  return [...latest.entries()]
+  return [...latestCounts(entries, cutoff).entries()]
     .filter(([, entry]) => (entry.on_hand ?? 0) > 0)
     .map(([key, entry]) => ({
       key, product: productKey(entry.item_number), item_number: cleanItemNumber(entry.item_number), description: entry.description, aisle: entry.aisle,

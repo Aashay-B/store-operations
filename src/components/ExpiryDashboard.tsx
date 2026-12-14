@@ -1,14 +1,15 @@
 "use client";
 
-import { FormEvent, useCallback, useEffect, useMemo, useState } from "react";
-import { AlertTriangle, X } from "lucide-react";
+import { useCallback, useEffect, useMemo, useState } from "react";
+import { AlertTriangle } from "lucide-react";
 import Shell from "./Shell";
 import { useCanSeeExpiry, useProfile } from "./AuthGate";
-import { listAllEntries, recountBatch } from "@/lib/entries";
+import { ClearanceLabel, MonthlySummary, RecentUpdates, useStockUpdates } from "./StockUpdates";
+import { isConfigured, listAllEntries } from "@/lib/entries";
 import { formatDate } from "@/lib/format";
 import { findPrices } from "@/lib/products";
 import {
-  currentLots, LOCATIONS, locationLabel, NO_DEPARTMENT, rotationIssues, sumUnits, toDateInput, weeklyBuckets,
+  currentLots, daysText, daysTone, LOCATIONS, locationLabel, NO_DEPARTMENT, rotationIssues, sumUnits, toDateInput, weeklyBuckets,
   type Lot, type LotLocation, type RotationIssue, type WeekBucket,
 } from "@/lib/expiry";
 import type { StoreEntry } from "@/lib/types";
@@ -25,8 +26,6 @@ const fmtDate = formatDate;
 const fmtMoney = (value: number) => `$${value.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 const plural = (n: number, one: string, many = `${one}s`) => `${n.toLocaleString()} ${n === 1 ? one : many}`;
 const batches = (n: number) => plural(n, "batch", "batches");
-const daysText = (days: number) => days < 0 ? `Expired ${-days} day${days === -1 ? "" : "s"} ago` : days === 0 ? "Expires today" : days === 1 ? "Expires tomorrow" : `${days} days left`;
-const tone = (days: number) => days < 0 ? "critical" : days <= 7 ? "urgent" : days <= 14 ? "soon" : "";
 const lotValue = (lot: Lot, prices: Prices) => prices.has(lot.item_number) ? lot.on_hand * prices.get(lot.item_number)! : null;
 const totalValue = (lots: Lot[], prices: Prices) => lots.reduce((n, lot) => n + (lotValue(lot, prices) ?? 0), 0);
 const unpricedCount = (lots: Lot[], prices: Prices) => lots.filter((lot) => !prices.has(lot.item_number)).length;
@@ -74,19 +73,12 @@ function ExpiryReport() {
   const [measureChoice, setMeasureChoice] = useState<Measure>("value");
   const [prices, setPrices] = useState<Prices>(new Map());
 
-  const [updating, setUpdating] = useState<Lot | null>(null);
-  const [notice, setNotice] = useState("");
-
   const load = useCallback(() => listAllEntries("inventory_cycle").then((rows) => { setEntries(rows); setError(""); })
     .catch((e) => { console.error("Loading inventory counts failed:", e); setError("Inventory counts could not be loaded. Check your connection and refresh the page."); })
     .finally(() => setLoading(false)), []);
   useEffect(() => { load(); }, [load]);
 
-  function onUpdated(lot: Lot, left: number) {
-    setUpdating(null);
-    setNotice(left === 0 ? `${lot.description} is cleared from the expiry lists.` : `${lot.description} updated: ${left.toLocaleString()} left.`);
-    load();
-  }
+  const stock = useStockUpdates(entries, load);
 
   const allLots = useMemo(() => currentLots(entries, asOf), [entries, asOf]);
   const itemKey = useMemo(() => [...new Set(allLots.map((l) => l.item_number))].sort().join(","), [allLots]);
@@ -130,12 +122,12 @@ function ExpiryReport() {
   const unpricedNote = measure === "value" && expiringUnpriced ? `${batches(expiringUnpriced)} without a price ${expiringUnpriced === 1 ? "isn’t" : "aren’t"} included.` : "";
   const isToday = asOf === toDateInput(new Date());
   // A new count is stamped with the current time, so it wouldn't show up in a past or future view.
-  const onUpdate = isToday ? setUpdating : undefined;
+  const onUpdate = isToday && isConfigured() ? stock.update : undefined;
 
   return (
     <Shell>
       <div className="page-head"><h1>Expiry</h1></div>
-      {notice && <div className="notice" role="status">{notice}</div>}
+      {stock.notice && <div className="notice" role="status">{stock.notice}</div>}
       <div className="expiry-dash">
         <div className="dash-filters" role="group" aria-label="Dashboard filters">
           <label><span>As of</span><input type="date" value={asOf} onChange={(e) => e.target.value && setAsOf(e.target.value)} /></label>
@@ -186,13 +178,17 @@ function ExpiryReport() {
             </ChartCard>
           </div>
 
-          <LotTable title="Expired: pull from sale" note="Best-before date has passed but stock was still counted" lots={expired} prices={prices} hasPrices={hasPrices} empty="No expired stock on hand." onUpdate={onUpdate} />
-          <LotTable title={`Expiring in the next ${windowDays} days`} note="Sell first, mark down or move to the front" lots={expiring} prices={prices} hasPrices={hasPrices} empty={`Nothing expires in the next ${windowDays} days.`} onUpdate={onUpdate} />
+          <LotTable title="Expired: pull from sale" note="Best-before date has passed but stock was still counted" lots={expired} prices={prices} hasPrices={hasPrices} empty="No expired stock on hand." clearance={stock.clearance} onUpdate={onUpdate} />
+          <LotTable title={`Expiring in the next ${windowDays} days`} note="Sell first, mark down or move to the front" lots={expiring} prices={prices} hasPrices={hasPrices} empty={`Nothing expires in the next ${windowDays} days.`} clearance={stock.clearance} onUpdate={onUpdate} />
           <RotationTable issues={rotation} prices={prices} />
           <p className="dash-note">Based on the latest count of each batch on or before {fmtDate(asOf)}. Batches last counted at 0 are treated as used up. Values use each product’s regular price from the products list.</p>
         </>}
+        {isConfigured() && !loading && <>
+          <MonthlySummary updates={stock.updates} />
+          <RecentUpdates updates={stock.updates} onEdit={stock.edit} />
+        </>}
       </div>
-      {updating && <UpdateStock lot={updating} onClose={() => setUpdating(null)} onSaved={onUpdated} />}
+      {stock.dialog}
     </Shell>
   );
 }
@@ -282,7 +278,7 @@ function DepartmentBars({ rows, fmtAmount }: { rows: DepartmentRow[]; fmtAmount:
   );
 }
 
-function LotTable({ title, note, lots, prices, hasPrices, empty, onUpdate }: { title: string; note: string; lots: Lot[]; prices: Prices; hasPrices: boolean; empty: string; onUpdate?: (lot: Lot) => void }) {
+function LotTable({ title, note, lots, prices, hasPrices, empty, clearance, onUpdate }: { title: string; note: string; lots: Lot[]; prices: Prices; hasPrices: boolean; empty: string; clearance: Map<string, string>; onUpdate?: (lot: Lot) => void }) {
   return (
     <section className="table-card">
       <div className="table-head"><h2>{title}</h2><p>{batches(lots.length)}{lots.length && hasPrices ? ` · ${fmtMoney(totalValue(lots, prices))}` : ""} · {note}</p></div>
@@ -294,10 +290,10 @@ function LotTable({ title, note, lots, prices, hasPrices, empty, onUpdate }: { t
               const value = lotValue(lot, prices);
               return (
                 <tr key={lot.key}>
-                  <td><b>{lot.description}</b><small>#{lot.item_number} · {lot.department}</small></td>
+                  <td><b>{lot.description}</b><small>#{lot.item_number} · {lot.department}</small><ClearanceLabel since={clearance.get(lot.key)} /></td>
                   <td data-label="Location"><div>{locationLabel(lot.location)}<small>{lot.aisle}</small></div></td>
                   <td data-label="Units" className="num"><div>{lot.on_hand.toLocaleString()}</div></td>
-                  <td data-label="Best before"><div>{fmtDate(lot.best_before)}<small><span className={`days-left ${tone(lot.days)}`}>{lot.days < 0 && <AlertTriangle size={11} />} {daysText(lot.days)}</span></small></div></td>
+                  <td data-label="Best before"><div>{fmtDate(lot.best_before)}<small><span className={`days-left ${daysTone(lot.days)}`}>{lot.days < 0 && <AlertTriangle size={11} />} {daysText(lot.days)}</span></small></div></td>
                   <td data-label="Retail value" className="num"><div>{value === null ? <span title="Not found in the products list">No price</span> : <>{fmtMoney(value)}<small>{fmtMoney(prices.get(lot.item_number)!)} each</small></>}</div></td>
                   <td data-label="Last counted"><div>{formatDate(lot.counted_at)}</div></td>
                   {onUpdate && <td className="actions"><button className="secondary" onClick={() => onUpdate(lot)} aria-label={`Update ${lot.description}`}>Update</button></td>}
@@ -308,43 +304,6 @@ function LotTable({ title, note, lots, prices, hasPrices, empty, onUpdate }: { t
         </div>
       )}
     </section>
-  );
-}
-
-function UpdateStock({ lot, onClose, onSaved }: { lot: Lot; onClose: () => void; onSaved: (lot: Lot, left: number) => void }) {
-  const [left, setLeft] = useState("0");
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState("");
-
-  async function save(e: FormEvent) {
-    e.preventDefault(); setBusy(true); setError("");
-    try { await recountBatch(lot.entry, Number(left)); onSaved(lot, Number(left)); }
-    catch (err) { console.error("Updating stock failed:", err); setError("Couldn’t save. Check your connection and try again."); setBusy(false); }
-  }
-
-  return (
-    <div className="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="update-stock-title">
-      <form className="modal small" onSubmit={save}>
-        <div className="modal-head">
-          <h2 id="update-stock-title">Update stock</h2>
-          <button type="button" className="scanner-close" onClick={onClose} aria-label="Close"><X size={18} /></button>
-        </div>
-        <div className="fields">
-          <div className="wide batch"><b>{lot.description}</b><p>{locationLabel(lot.location)}, {lot.aisle}. Best before {fmtDate(lot.best_before)}. Last count: {lot.on_hand.toLocaleString()}.</p></div>
-          <label className="wide"><span>How many are left?</span>
-            <input required autoFocus type="number" inputMode="numeric" min="0" step="1" value={left} onFocus={(e) => e.target.select()} onChange={(e) => setLeft(e.target.value)} />
-            <small className="field-hint">Enter 0 if it was all sold, thrown out or returned. That clears it from the expiry lists.</small>
-          </label>
-        </div>
-        <div className="form-foot">
-          {error && <p className="form-error" role="alert">{error}</p>}
-          <div className="modal-actions">
-            <button type="button" className="secondary" onClick={onClose}>Cancel</button>
-            <button className="submit" disabled={busy}>{busy ? "Saving…" : "Save"}</button>
-          </div>
-        </div>
-      </form>
-    </div>
   );
 }
 

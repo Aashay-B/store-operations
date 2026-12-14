@@ -24,6 +24,10 @@ There are two roles. **Staff** can use everything except the expiry dashboard, d
 
 After that, admins add users from the app, with either an email address or a plain username. Accounts added in the Supabase dashboard still work and start as staff.
 
+## Record what happens to expiring stock
+
+Run `supabase/migrations/202612140003_create_stock_updates.sql` after the roles migration. It lets staff and admins press **Update** on expired or expiring products to record how many are left, how many were thrown out or used by Cucina/Catering, and whether the rest are on clearance. Anything else missing counts as sold. Edits keep the original numbers in the `stock_updates` table.
+
 ## Protect the login with Cloudflare Turnstile
 
 1. In Cloudflare, open the existing **CLM Authentication** Turnstile widget and add the Store Operations production hostname to its allowed hostnames. You may reuse its site key for this app after that hostname is added.

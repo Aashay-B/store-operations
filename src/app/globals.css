@@ -19,7 +19,7 @@ button:disabled { cursor:default; opacity:.55; }
 input,select { width:100%; height:44px; padding:0 12px; border:1px solid var(--line-strong); border-radius:var(--radius); background-color:var(--surface); font-size:16px; }
 input::placeholder { color:#767e79; }
 select { cursor:pointer; appearance:none; padding-right:34px; background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%235a625d' stroke-width='2.5'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E"); background-repeat:no-repeat; background-position:right 12px center; text-overflow:ellipsis; }
-select:disabled { cursor:not-allowed; opacity:.6; }
+select:disabled,input:disabled { cursor:not-allowed; opacity:.6; }
 /* iPhone Safari gives date fields a fixed minimum width (so they overflow narrow columns) and centres their text. */
 @supports (-webkit-touch-callout:none) { input[type="date"] { -webkit-appearance:none; appearance:none; display:block; min-width:0; line-height:42px; } input[type="date"]::-webkit-date-and-time-value { text-align:left; } }
 .sr-only { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); white-space:nowrap; }
@@ -101,6 +101,10 @@ select:disabled { cursor:not-allowed; opacity:.6; }
 .data-table small.days-left { display:flex; }
 .data-table .days-left.soon { color:var(--amber); }
 .data-table .days-left.urgent,.data-table .days-left.critical { color:var(--red); }
+.data-table small.clearance { color:var(--green); font-weight:600; }
+.data-table .name { overflow-wrap:anywhere; }
+.table-note { padding:12px 16px; border-top:1px solid var(--line); color:var(--muted); font-size:13px; }
+.panel + .table-card { margin-top:24px; }
 .pager { display:flex; align-items:center; justify-content:space-between; gap:12px; padding:10px 16px; border-top:1px solid var(--line); color:var(--muted); font-size:14px; }
 .pager div { display:flex; gap:4px; }
 
@@ -133,6 +137,14 @@ body:has(.modal-backdrop,.scanner-backdrop,.drawer-backdrop) { overflow:hidden; 
 .modal-head,.scanner-head { display:flex; align-items:center; justify-content:space-between; padding:12px 12px 12px 20px; border-bottom:1px solid var(--line); }
 .modal.small { max-width:440px; }
 .modal-actions { display:flex; gap:8px; }
+.outcomes { display:grid; gap:10px; min-width:0; margin:0; padding:14px; border:1px solid var(--line); border-radius:var(--radius); background:var(--bg); }
+.outcomes legend { float:left; width:100%; padding:0; font-weight:600; }
+.outcomes label,.outcomes .sold { display:flex; align-items:center; justify-content:space-between; gap:12px; min-height:44px; font-weight:400; }
+.outcomes input { flex:none; width:96px; text-align:right; }
+.outcomes .sold { padding-top:8px; border-top:1px solid var(--line); }
+.outcomes .sold b { padding-right:12px; font-size:17px; font-weight:650; }
+.fields .check { display:flex; align-items:center; gap:10px; min-height:44px; cursor:pointer; }
+.check input { flex:none; width:22px; height:22px; margin:0; accent-color:var(--green); cursor:pointer; }
 .batch b { font-weight:600; }
 .batch p { margin-top:2px; color:var(--muted); }
 .scanner-close { display:grid; place-items:center; width:44px; height:44px; border:0; border-radius:var(--radius); background:none; color:var(--muted); }
@@ -221,6 +233,8 @@ body:has(.modal-backdrop,.scanner-backdrop,.drawer-backdrop) { overflow:hidden; 
 .table-view .data-table { margin-top:8px; }
 .table-view .data-table th,.table-view .data-table td { padding:6px 8px; }
 .table-head { padding:14px 16px; border-bottom:1px solid var(--line); }
+.table-head.with-control { display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:12px; }
+.table-head select { width:auto; min-width:190px; }
 .table-head p { margin-top:2px; color:var(--muted); font-size:14px; }
 .dash-note { color:var(--muted); font-size:14px; }
 
