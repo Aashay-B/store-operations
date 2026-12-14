@@ -4,6 +4,7 @@ import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { AlertTriangle, ArrowLeft, DollarSign, RefreshCw, Star } from "lucide-react";
 import Shell from "./Shell";
+import { useCanSeeExpiry, useProfile } from "./AuthGate";
 import { isConfigured, listAllEntries } from "@/lib/entries";
 import { findPrices } from "@/lib/products";
 import {
@@ -50,7 +51,24 @@ function niceMax(value: number) {
   return step * 2;
 }
 
+// Staff don't see links to this page, but could still open its address directly.
 export default function ExpiryDashboard() {
+  const profile = useProfile();
+  if (useCanSeeExpiry()) return <ExpiryReport />;
+  return (
+    <Shell>
+      <section className="page-head">
+        <div>
+          <Link className="back" href="/store-ops"><ArrowLeft size={17} /> Back to dashboard</Link>
+          <h1>Expiry dashboard</h1>
+        </div>
+      </section>
+      <section className="content"><div className="panel"><p className="empty">{profile === undefined ? "Loading…" : "Only admins can open the expiry dashboard."}</p></div></section>
+    </Shell>
+  );
+}
+
+function ExpiryReport() {
   const [entries, setEntries] = useState<StoreEntry[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");

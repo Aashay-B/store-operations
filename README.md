@@ -11,7 +11,7 @@ Standalone Next.js app for the store's Order Request and Inventory Cycle workflo
 
 ## Set up users and roles
 
-There are two roles. **Staff** can use everything except user management. **Admins** can also open the **Users** page to add people and change roles.
+There are two roles. **Staff** can use everything except the expiry dashboard and user management. **Admins** can also open the expiry dashboard, and the **Users** page to add people and change roles.
 
 1. Run `supabase/migrations/202612140001_create_profiles_and_roles.sql` in the Supabase SQL editor, unless you already ran it with the other migrations above. Everyone who already has a login becomes staff.
 2. Make the first admin by running this in the SQL editor with their username. If they log in with a full email address, use that instead:

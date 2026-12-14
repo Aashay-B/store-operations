@@ -12,6 +12,8 @@ export const LOGIN_PATH = "/store-ops/login";
 // decide what to show; the database policies and the users API route enforce the actual permissions.
 const ProfileContext = createContext<Profile | null | undefined>(undefined);
 export const useProfile = () => useContext(ProfileContext);
+// The expiry dashboard is for admins. Demo mode has no roles, so it stays visible there.
+export const useCanSeeExpiry = () => useProfile()?.role === "admin" || !supabase;
 
 // Keeps signed-out visitors on the login page. Without Supabase keys (demo mode) everything stays open.
 export default function AuthGate({ children }: { children: React.ReactNode }) {
