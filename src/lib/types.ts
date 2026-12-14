@@ -1,4 +1,6 @@
-export type Department = { id: number; name: string };
+export type UserRole = "admin" | "staff";
+export type Profile = { id: string; username: string; role: UserRole };
+export type Department ={ id: number; name: string };
 export type Aisle = { id: number; name: string };
 export type Product = {
   id: string; item_number: string; description: string; uip: number; reg_price: number;
