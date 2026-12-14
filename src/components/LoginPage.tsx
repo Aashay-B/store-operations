@@ -29,7 +29,7 @@ export default function LoginPage() {
     try { await signIn(username, password, turnstileToken); router.replace("/store-ops"); }
     catch (err) {
       console.error("Sign-in failed:", err);
-      setError((err as { code?: string })?.code === "invalid_credentials" ? "Incorrect username or password." : "Couldn’t sign in. Please check the connection and try again.");
+      setError((err as { code?: string })?.code === "invalid_credentials" ? "Incorrect email, username or password." : "Couldn’t sign in. Please check the connection and try again.");
       setTurnstileResetKey((key) => key + 1);
       setBusy(false);
     }
@@ -46,7 +46,7 @@ export default function LoginPage() {
         {supabase ? (
           <form className="login-card" onSubmit={submit}>
             <h1>Log in to Store Ops</h1>
-            <label><span>Username</span><input required autoFocus autoComplete="username" autoCapitalize="none" spellCheck={false} value={username} onChange={(e) => setUsername(e.target.value)} /></label>
+            <label><span>Email or username</span><input required autoFocus inputMode="email" autoComplete="username" autoCapitalize="none" spellCheck={false} value={username} onChange={(e) => setUsername(e.target.value)} /></label>
             <label><span>Password</span><input required type="password" autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} /></label>
             <Turnstile onToken={setTurnstileToken} resetKey={turnstileResetKey} />
             {error && <p className="login-error" role="alert">{error}</p>}

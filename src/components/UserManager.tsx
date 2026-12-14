@@ -4,7 +4,7 @@ import { FormEvent, useEffect, useState } from "react";
 import { Check, Plus, X } from "lucide-react";
 import Shell from "./Shell";
 import { useProfile } from "./AuthGate";
-import { MIN_PASSWORD_LENGTH, USERNAME_PATTERN } from "@/lib/auth";
+import { LOGIN_NAME_HELP, MIN_PASSWORD_LENGTH, parseLoginName } from "@/lib/auth";
 import { isConfigured } from "@/lib/entries";
 import { createUser, listUsers, setUserRole } from "@/lib/users";
 import type { Profile, UserRole } from "@/lib/types";
@@ -82,9 +82,11 @@ function AddUser({ onClose, onSaved }: { onClose: () => void; onSaved: (message:
   const [error, setError] = useState("");
 
   async function save(e: FormEvent) {
-    e.preventDefault(); setBusy(true); setError("");
-    const name = username.trim().toLowerCase();
-    try { await createUser({ username: name, password, role }); onSaved(`${name} was added. Give them their username and password so they can log in.`); }
+    e.preventDefault();
+    const name = parseLoginName(username);
+    if (!name) { setError(LOGIN_NAME_HELP); return; }
+    setBusy(true); setError("");
+    try { await createUser({ username: name, password, role }); onSaved(`${name} was added. Give them their password so they can log in.`); }
     catch (err) { console.error("Adding user failed:", err); setError(errorText(err)); setBusy(false); }
   }
 
@@ -96,7 +98,7 @@ function AddUser({ onClose, onSaved }: { onClose: () => void; onSaved: (message:
           <button type="button" className="scanner-close" onClick={onClose} aria-label="Close"><X size={18} /></button>
         </div>
         <div className="fields">
-          <label><span>Username <em>*</em></span><input required autoFocus maxLength={32} pattern={USERNAME_PATTERN} title="Letters and numbers, with single dots, dashes or underscores between them" autoComplete="off" autoCapitalize="none" spellCheck={false} value={username} onChange={(e) => setUsername(e.target.value)} placeholder="e.g. maria" /></label>
+          <label><span>Email or username <em>*</em></span><input required autoFocus maxLength={254} inputMode="email" autoComplete="off" autoCapitalize="none" spellCheck={false} value={username} onChange={(e) => setUsername(e.target.value)} placeholder="e.g. maria@example.com" /></label>
           <label><span>Role <em>*</em></span>
             <select value={role} onChange={(e) => setRole(e.target.value as UserRole)}>
               <option value="staff">Staff</option>

@@ -1,5 +1,5 @@
 import { createClient } from "@supabase/supabase-js";
-import { MIN_PASSWORD_LENGTH, toEmail, USERNAME_PATTERN } from "@/lib/auth";
+import { LOGIN_NAME_HELP, MIN_PASSWORD_LENGTH, parseLoginName, toEmail } from "@/lib/auth";
 
 const fail = (status: number, error: string) => Response.json({ error }, { status });
 
@@ -22,17 +22,17 @@ export async function POST(request: Request) {
   if (profile?.role !== "admin") return fail(403, "Only admins can add users.");
 
   const body = await request.json().catch(() => null);
-  const username = typeof body?.username === "string" ? body.username.trim().toLowerCase() : "";
+  const username = typeof body?.username === "string" ? parseLoginName(body.username) : null;
   const password = typeof body?.password === "string" ? body.password : "";
   const role = body?.role;
-  if (!new RegExp(`^(?:${USERNAME_PATTERN})$`).test(username) || username.length > 32) return fail(400, "Usernames can use letters and numbers, with single dots, dashes or underscores between them (32 characters at most).");
+  if (!username) return fail(400, LOGIN_NAME_HELP);
   if (password.length < MIN_PASSWORD_LENGTH) return fail(400, `Passwords need at least ${MIN_PASSWORD_LENGTH} characters.`);
   if (role !== "admin" && role !== "staff") return fail(400, "Choose a role.");
 
-  // The address is a placeholder that can't receive mail, so it's confirmed here.
+  // No confirmation email is sent: plain usernames have no inbox, and the admin vouches for real addresses.
   const { data: created, error: createError } = await admin.auth.admin.createUser({ email: toEmail(username), password, email_confirm: true });
   if (createError) {
-    if (createError.code === "email_exists") return fail(409, "That username is already taken.");
+    if (createError.code === "email_exists") return fail(409, "Someone already has an account with that email or username.");
     if (createError.code === "weak_password") return fail(400, createError.message);
     console.error("Creating user failed:", createError);
     return fail(500, "The user couldn’t be created. Please try again.");

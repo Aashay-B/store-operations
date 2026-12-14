@@ -22,7 +22,7 @@ There are two roles. **Staff** can use everything except user management. **Admi
 
 3. Copy the project's **service role** key from Supabase and add it as `SUPABASE_SERVICE_ROLE_KEY` in `.env.local` and in Vercel, then redeploy. It gives full access to the database, so never commit it or add a `NEXT_PUBLIC_` prefix.
 
-After that, admins add users from the app. Accounts added in the Supabase dashboard still work and start as staff.
+After that, admins add users from the app, with either an email address or a plain username. Accounts added in the Supabase dashboard still work and start as staff.
 
 ## Protect the login with Cloudflare Turnstile
 
